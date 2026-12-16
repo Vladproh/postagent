@@ -1,0 +1,22 @@
+# секреты
+.env
+.telegram/
+
+# загруженные обложки
+/data/covers/
+
+# экспорты Telegram (личные данные)
+/Telegram Export */
+/ChatExport*/
+/export/
+
+# бинарники
+/curs
+/sendtest
+
+# пакеты для передачи
+/dist-windows/
+/*.zip
+
+# macOS
+.DS_Store

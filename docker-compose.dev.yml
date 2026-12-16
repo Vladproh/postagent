@@ -1,0 +1,11 @@
+name: postagent-dev
+
+services:
+  dev:
+    build:
+      context: .
+      target: build
+    working_dir: /src
+    volumes:
+      - .:/src
+    command: ["go", "test", "./..."]

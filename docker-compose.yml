@@ -1,0 +1,114 @@
+name: postagent
+
+x-database-url: &database-url
+  DATABASE_URL: postgres://postagent:${POSTGRES_PASSWORD}@postgres:5432/postagent?sslmode=disable
+
+x-app-env: &app-env
+  env_file: .env
+  environment:
+    <<: *database-url
+    COVERS_DIR: /app/data/covers
+    OLLAMA_BASE_URL: http://ollama:11434/v1
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postagent
+      POSTGRES_USER: postagent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postagent -d postagent"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app-env
+    build: .
+    command: ["/app/migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    image: postgres:17-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./seed.sql:/seed.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postagent", "-d", "postagent", "-v", "ON_ERROR_STOP=1", "-f", "/seed.sql"]
+    restart: "no"
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 0.0.0.0
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  model-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull \"$OLLAMA_MODEL\""]
+    restart: "no"
+
+  app:
+    <<: *app-env
+    build: .
+    restart: unless-stopped
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      model-pull:
+        condition: service_completed_successfully
+    volumes:
+      - app_data:/app/data
+    ports:
+      - "8080:8080"
+
+  import:
+    <<: *app-env
+    build: .
+    profiles: ["setup"]
+    command: ["/app/import-export", "/data/export/Telegram Export.html"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+    environment:
+      <<: *database-url
+      COVERS_DIR: /app/data/covers
+      OLLAMA_BASE_URL: http://ollama:11434/v1
+      EXPORT_PASSWORD: ${EXPORT_PASSWORD:-}
+    volumes:
+      - app_data:/app/data
+      - ${EXPORT_DIR:-./export}:/data/export:ro
+    stdin_open: true
+    tty: true
+
+volumes:
+  pgdata:
+  app_data:
+  ollama:

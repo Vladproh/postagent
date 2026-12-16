@@ -1,0 +1,12 @@
+.git
+.env
+.telegram/
+data/
+export/
+dist-windows/
+Telegram Export*/
+ChatExport*/
+*.zip
+.DS_Store
+*.exe
+*.log

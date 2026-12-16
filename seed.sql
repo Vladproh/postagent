@@ -1,0 +1,25 @@
+-- Шаблон начальных данных PostAgent.
+--
+-- Здесь нет обязательных строк: на новом проекте темы форума удобнее
+-- привязывать командой /bind (отправьте её внутри нужной темы, где бот — админ),
+-- а стиль канала — командой /style у бота согласования.
+--
+-- Пример заполнения маршрута темы вручную (slug берите из catalog/topics.go,
+-- chat_id — ID группы, thread_id — номер темы форума):
+--
+-- INSERT INTO topic_routes (slug, title, chat_id, thread_id) VALUES
+--     ('it', 'IT и программирование', -1001234567890, 25)
+-- ON CONFLICT (slug) DO UPDATE SET
+--     title = EXCLUDED.title,
+--     chat_id = EXCLUDED.chat_id,
+--     thread_id = EXCLUDED.thread_id;
+--
+-- Пример описания стиля канала:
+--
+-- INSERT INTO style_profiles (channel_id, summary) VALUES
+--     (-1001234567890, 'Дружелюбный и простой язык, короткие абзацы, конкретная польза.')
+-- ON CONFLICT (channel_id) DO UPDATE SET
+--     summary = EXCLUDED.summary,
+--     updated_at = now();
+
+SET client_encoding = 'UTF8';
